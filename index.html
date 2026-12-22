@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dragon French Quest — Matt's Year 8 CE Level 1 Trainer</title>
+  <title>llingo — Matt's Year 8 French &amp; English Trainer</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -13,9 +13,14 @@
       <div class="brand">
         <span class="brand-logo">🐉</span>
         <div>
-          <div class="brand-title">Dragon French Quest</div>
-          <div class="brand-sub">Year 8 · 8FCW · 13+ CE Level 1</div>
+          <div class="brand-title">llingo</div>
+          <div id="brand-sub" class="brand-sub">Year 8 · 8FCW · 13+ CE Level 1</div>
         </div>
+      </div>
+
+      <div class="course-switcher" role="group" aria-label="Course Switcher">
+        <button class="course-btn active" data-course="fr">🇫🇷 French</button>
+        <button class="course-btn" data-course="en">🇬🇧 English</button>
       </div>
 
       <nav class="nav-tabs">
@@ -39,10 +44,10 @@
   <main id="main-shell">
     <!-- VIEW 1: Learn Path -->
     <section id="view-learn" class="view">
-      <div class="daily-banner">
+      <div id="daily-banner" class="daily-banner">
         <div class="daily-left">
-          <div class="daily-title">Matt's Daily 15-Minute Quest</div>
-          <div class="daily-sub" id="daily-message">Complete 2–3 short lessons today to hit 60 XP and build unstoppable French habits!</div>
+          <div id="daily-title" class="daily-title">Matt's Daily 15-Minute Quest</div>
+          <div class="daily-sub" id="daily-message">Complete 2–3 short lessons today to hit 60 XP and build unstoppable habits!</div>
           <div class="daily-bar-bg">
             <div id="daily-bar-fill"></div>
           </div>
@@ -56,9 +61,9 @@
 
       <!-- Offline Voice Bar -->
       <div class="voice-bar">
-        <span>🗣️ French Voice (100% Offline):</span>
+        <span id="voice-label">🗣️ French Voice (Offline):</span>
         <select id="voice-select"></select>
-        <button id="btn-test-voice" class="btn-outline-sm">🔊 Test "Bonjour Matt!"</button>
+        <button id="btn-test-voice" class="btn-outline-sm">🔊 Test Voice</button>
         <label class="toggle-relaxed">
           <input type="checkbox" id="chk-relaxed" checked />
           <span>No-Stress Hearts (∞)</span>
@@ -79,20 +84,20 @@
         </div>
         <div class="practice-card">
           <div class="pc-icon">🎙️</div>
-          <h2>Speaking Coach (CE Oral)</h2>
-          <p>Listen to native French and repeat aloud! Checks your pronunciation word-by-word with instant green/orange highlights.</p>
+          <h2 id="pc-speak-title">Speaking Coach (CE Oral)</h2>
+          <p id="pc-speak-desc">Listen to native French and repeat aloud! Checks your pronunciation word-by-word with instant green/orange highlights.</p>
           <button id="btn-practice-speak" class="btn-orange">Start Speaking Drill</button>
         </div>
         <div class="practice-card">
           <div class="pc-icon">⚡</div>
-          <h2>Big 4 Verbs Blitz</h2>
-          <p>Rapid-fire mix of <b>être, avoir, aller, faire</b> + Past &amp; Future tenses — the #1 score booster for 13+ CE.</p>
+          <h2 id="pc-blitz-title">Big 4 Verbs Blitz</h2>
+          <p id="pc-blitz-desc">Rapid-fire mix of <b>être, avoir, aller, faire</b> + Past &amp; Future tenses — the #1 score booster for 13+ CE.</p>
           <button id="btn-practice-verbs" class="btn-blue">Start Verb Blitz</button>
         </div>
         <div class="practice-card">
           <div class="pc-icon">🔀</div>
-          <h2>Random CE Mixed Review</h2>
-          <p>A 10-question mini mock pulling from all unlocked units (listening, matching, typing &amp; sentence building).</p>
+          <h2 id="pc-mix-title">Random CE Mixed Review</h2>
+          <p id="pc-mix-desc">A 10-question mini mock pulling from all units (listening, matching, typing &amp; sentence building).</p>
           <button id="btn-practice-mix" class="btn-green">Start Mixed Review</button>
         </div>
       </div>
@@ -114,8 +119,8 @@
     <!-- VIEW 3: Grammar & Verbs Cheat-Sheet -->
     <section id="view-grammar" class="view hidden">
       <div class="grammar-intro">
-        <h2>📖 Year 8 / CE Level 1 French Cheat-Sheet</h2>
-        <p>Click any French phrase below to hear it spoken aloud offline!</p>
+        <h2 id="grammar-heading">📖 Year 8 / CE Level 1 French Cheat-Sheet</h2>
+        <p id="grammar-sub">Click any phrase below to hear it spoken aloud offline!</p>
       </div>
       <div id="grammar-container"></div>
     </section>
@@ -194,6 +199,7 @@
   </div>
 
   <script src="curriculum.js"></script>
+  <script src="curriculum-en.js"></script>
   <script src="audio.js"></script>
   <script src="app.js"></script>
 </body>

@@ -1,6 +1,58 @@
-// Dragon French Quest — Interactive Lesson Engine, Spaced Mistake Bank & Progress Tracker
+// llingo — Multi-Course Interactive Lesson Engine (French CE Level 1 + English EAL Narrative Tenses & Proofreading)
 (() => {
-  const { UNITS, GRAMMAR_GUIDE } = window.FRENCH_CURRICULUM;
+  const COURSES = {
+    fr: {
+      id: 'fr',
+      name: 'French',
+      lang: 'fr-FR',
+      subtitle: 'Year 8 · 8FCW · 13+ CE Level 1 French',
+      bannerTitle: "Matt's Daily French Quest (15 Mins)",
+      voiceLabel: '🗣️ French Voice (fr-FR, Offline):',
+      testPhrase: 'Bonjour Matt ! On va réussir le français !',
+      testBtnLabel: '🔊 Test "Bonjour Matt!"',
+      blitzBtnLabel: '⚡ 2-Min Verb Blitz',
+      speakBtnLabel: '🎙️ Speaking Coach',
+      practiceSpeakTitle: 'Speaking Coach (CE Oral)',
+      practiceSpeakDesc: 'Listen to native French and repeat aloud! Checks pronunciation word-by-word with green/orange highlights.',
+      practiceBlitzTitle: 'Big 4 Verbs Blitz',
+      practiceBlitzDesc: 'Rapid-fire mix of <b>être, avoir, aller, faire</b> + Past &amp; Future tenses — the #1 score booster for 13+ CE.',
+      practiceMixTitle: 'Random CE Mixed Review',
+      practiceMixDesc: 'A 10-question mini mock pulling from all French units (listening, matching, typing &amp; sentence building).',
+      grammarHeading: '📖 Year 8 / CE Level 1 French Cheat-Sheet',
+      grammarSub: 'Click any French phrase below to hear it spoken aloud offline!',
+      tipPrefix: 'CE Tip:',
+      typePlaceholder: 'Type your French answer here...',
+      helperChars: ['é', 'è', 'ê', 'à', 'ç', 'ô', 'ù', 'î', 'œ', "'"],
+      blitzUnits: ['u2', 'u6', 'u7'],
+      data: window.FRENCH_CURRICULUM
+    },
+    en: {
+      id: 'en',
+      name: 'English',
+      lang: 'en-GB',
+      subtitle: 'Year 8 · EAL · Narrative Tenses & Proofreading',
+      bannerTitle: "Matt's Daily English Quest (Tenses & Proofreading)",
+      voiceLabel: '🗣️ British English Voice (en-GB, Offline):',
+      testPhrase: 'Well done Matt! Remember to check your narrative tenses and punctuation.',
+      testBtnLabel: '🔊 Test UK Voice',
+      blitzBtnLabel: '⚡ Irregular Verbs Blitz',
+      speakBtnLabel: '🎙️ Read-Aloud Fluency',
+      practiceSpeakTitle: 'Read-Aloud Fluency & Pauses',
+      practiceSpeakDesc: 'Read well-punctuated British English narrative sentences aloud — the fastest way to hear grammar & punctuation!',
+      practiceBlitzTitle: 'Irregular Verbs & Tenses Blitz',
+      practiceBlitzDesc: 'Rapid-fire drill on <b>caught, taught, began/begun, wrote/written</b> + Past Continuous &amp; Past Perfect.',
+      practiceMixTitle: 'Proofreading Detective Mock',
+      practiceMixDesc: 'A 10-question mixed drill on tense consistency, comma splices, apostrophes &amp; dialogue punctuation.',
+      grammarHeading: '📖 Year 8 English Narrative Tenses & Proofreading Guide',
+      grammarSub: 'Click any irregular verb below to hear British English pronunciation offline!',
+      tipPrefix: 'EAL Tip:',
+      typePlaceholder: 'Type your English answer here (watch spelling & punctuation!)...',
+      helperChars: ["'", '"', ',', ';', '.', '!', '?'],
+      blitzUnits: ['en_u1', 'en_u2', 'en_u4', 'en_u5'],
+      data: window.ENGLISH_CURRICULUM
+    }
+  };
+
   const Audio = window.FrenchAudio;
   const STORAGE_KEY = 'dragon_french_quest_matt_v1';
 
@@ -11,12 +63,13 @@
 
   function defaultState() {
     return {
+      activeCourse: 'fr',
       xp: 0,
       todayXP: 0,
       lastDate: '',
       streak: 0,
       completedLessons: {},
-      mistakes: [], // stored question objects
+      mistakesByCourse: { fr: [], en: [] },
       totalAnswered: 0,
       totalCorrect: 0,
       relaxedHearts: true
@@ -27,11 +80,19 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
-      const s = Object.assign(defaultState(), JSON.parse(raw));
+      const parsed = JSON.parse(raw);
+      const s = Object.assign(defaultState(), parsed);
+      // Migrate legacy v1 mistakes array cleanly into fr course
+      if (!s.mistakesByCourse) {
+        s.mistakesByCourse = { fr: Array.isArray(parsed.mistakes) ? parsed.mistakes : [], en: [] };
+      }
+      if (!Array.isArray(s.mistakesByCourse.fr)) s.mistakesByCourse.fr = [];
+      if (!Array.isArray(s.mistakesByCourse.en)) s.mistakesByCourse.en = [];
+      if (!COURSES[s.activeCourse]) s.activeCourse = 'fr';
+
       const today = todayStr();
       if (s.lastDate && s.lastDate !== today) {
         s.todayXP = 0;
-        // Check if yesterday was practiced; if gap > 1 day, reset streak
         const prev = new Date(s.lastDate + 'T00:00:00');
         const cur = new Date(today + 'T00:00:00');
         const diffDays = Math.round((cur - prev) / 86400000);
@@ -48,7 +109,14 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
   }
 
-  // DOM helpers
+  function course() {
+    return COURSES[state.activeCourse] || COURSES.fr;
+  }
+
+  function currentMistakes() {
+    return state.mistakesByCourse[state.activeCourse];
+  }
+
   const $ = id => document.getElementById(id);
   const unitsContainer = $('units-container');
   const grammarContainer = $('grammar-container');
@@ -56,7 +124,6 @@
   const vocabModal = $('vocab-modal');
   const completeModal = $('complete-modal');
 
-  // Shuffle helper
   function shuffle(arr) {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -79,14 +146,15 @@
     return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
-  // Populate offline French voices
   function populateVoices() {
+    const c = course();
+    Audio.setLanguage(c.lang);
     const sel = $('voice-select');
-    const voices = Audio.getFrenchVoices();
+    const voices = Audio.getVoicesForLang(c.lang);
     sel.innerHTML = '';
     if (voices.length === 0) {
       const opt = document.createElement('option');
-      opt.textContent = 'Default Browser French (fr-FR)';
+      opt.textContent = `Default Browser (${c.lang})`;
       sel.appendChild(opt);
       return;
     }
@@ -97,15 +165,15 @@
       if (idx === 0) opt.selected = true;
       sel.appendChild(opt);
     });
-    Audio.setVoiceURI(voices[0].voiceURI);
-  }
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.onvoiceschanged = populateVoices;
-    populateVoices();
+    Audio.setVoiceURI(voices[0].voiceURI, c.lang);
   }
 
-  $('voice-select').addEventListener('change', e => Audio.setVoiceURI(e.target.value));
-  $('btn-test-voice').addEventListener('click', () => Audio.speak('Bonjour Matt ! On va réussir le français !'));
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = populateVoices;
+  }
+
+  $('voice-select').addEventListener('change', e => Audio.setVoiceURI(e.target.value, course().lang));
+  $('btn-test-voice').addEventListener('click', () => Audio.speak(course().testPhrase, false, course().lang));
   $('chk-relaxed').checked = state.relaxedHearts;
   $('chk-relaxed').addEventListener('change', e => {
     state.relaxedHearts = e.target.checked;
@@ -116,6 +184,41 @@
     const m = Audio.toggleMute();
     $('btn-sfx').textContent = m ? '🔇' : '🔊';
   });
+
+  // Course Switcher (French <-> English)
+  document.querySelectorAll('.course-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.course;
+      if (!COURSES[next] || next === state.activeCourse) return;
+      state.activeCourse = next;
+      saveState();
+      applyCourseTheme();
+      renderGrammar();
+      renderAll();
+    });
+  });
+
+  function applyCourseTheme() {
+    const c = course();
+    Audio.setLanguage(c.lang);
+    document.querySelectorAll('.course-btn').forEach(b => b.classList.toggle('active', b.dataset.course === c.id));
+    $('brand-sub').textContent = c.subtitle;
+    $('daily-title').textContent = c.bannerTitle;
+    $('daily-banner').classList.toggle('en-theme', c.id === 'en');
+    $('voice-label').textContent = c.voiceLabel;
+    $('btn-test-voice').textContent = c.testBtnLabel;
+    $('btn-blitz').textContent = c.blitzBtnLabel;
+    $('btn-speak-coach-home').textContent = c.speakBtnLabel;
+    $('pc-speak-title').textContent = c.practiceSpeakTitle;
+    $('pc-speak-desc').innerHTML = c.practiceSpeakDesc;
+    $('pc-blitz-title').textContent = c.practiceBlitzTitle;
+    $('pc-blitz-desc').innerHTML = c.practiceBlitzDesc;
+    $('pc-mix-title').textContent = c.practiceMixTitle;
+    $('pc-mix-desc').innerHTML = c.practiceMixDesc;
+    $('grammar-heading').textContent = c.grammarHeading;
+    $('grammar-sub').textContent = c.grammarSub;
+    populateVoices();
+  }
 
   // Navigation Tabs
   document.querySelectorAll('.nav-tab').forEach(tab => {
@@ -129,8 +232,8 @@
     });
   });
 
-  // Render Header & Stats
   function renderHeader() {
+    const c = course();
     $('stat-streak').textContent = state.streak;
     $('stat-xp').textContent = state.xp;
     $('stat-today').textContent = state.todayXP;
@@ -138,27 +241,28 @@
     $('daily-bar-fill').style.width = pct + '%';
     $('daily-message').textContent = state.todayXP >= 60
       ? '🎉 Daily 15-minute goal smashed! Bonus XP unlocked for extra rounds.'
-      : `Earn ${60 - state.todayXP} more XP today (about 2 short lessons) to hit your daily goal!`;
+      : `Earn ${60 - state.todayXP} more XP today (about 2 short ${c.name} lessons) to hit your daily goal!`;
 
-    const mCount = state.mistakes.length;
+    const mCount = currentMistakes().length;
     const badge = $('mistakes-badge');
     badge.textContent = mCount;
     badge.classList.toggle('hidden', mCount === 0);
 
     $('mistakes-desc').textContent = mCount > 0
-      ? `You have ${mCount} saved tricky question${mCount > 1 ? 's' : ''}. Clear them out to lock them in!`
-      : 'Zero saved mistakes right now — keep playing lessons and any misses will collect here automatically.';
+      ? `You have ${mCount} saved tricky ${c.name} question${mCount > 1 ? 's' : ''}. Clear them out to lock them in!`
+      : `Zero saved ${c.name} mistakes right now — keep playing and any misses will collect here automatically.`;
     $('btn-practice-mistakes').disabled = mCount === 0;
 
     $('ps-lessons').textContent = Object.keys(state.completedLessons).length;
     $('ps-total').textContent = state.totalAnswered;
     const acc = state.totalAnswered > 0 ? Math.round((state.totalCorrect / state.totalAnswered) * 100) : 0;
     $('ps-acc').textContent = acc + '%';
-    $('ps-weak').textContent = mCount;
+    $('ps-weak').textContent = state.mistakesByCourse.fr.length + state.mistakesByCourse.en.length;
   }
 
-  // Render Learn Path Units
   function renderUnits() {
+    const c = course();
+    const UNITS = c.data.UNITS;
     unitsContainer.innerHTML = '';
     for (const unit of UNITS) {
       const card = document.createElement('div');
@@ -168,15 +272,15 @@
           <div class="uh-left">
             <div class="uh-icon">${unit.icon}</div>
             <div>
-              <div class="uh-kicker">Unit ${unit.num}</div>
+              <div class="uh-kicker">${c.name} · Unit ${unit.num}</div>
               <div class="uh-title">${unit.title}</div>
               <div class="uh-sub">${unit.subtitle}</div>
             </div>
           </div>
-          <button class="btn-vocab" data-unit="${unit.id}">🔊 Vocab List (${unit.vocab.length})</button>
+          <button class="btn-vocab" data-unit="${unit.id}">🔊 Key List (${unit.vocab.length})</button>
         </div>
         <div class="unit-body">
-          <div class="unit-tip">💡 <b>CE Tip:</b> ${unit.tip}</div>
+          <div class="unit-tip">💡 <b>${c.tipPrefix}</b> ${unit.tip}</div>
           <div class="lessons-row"></div>
         </div>
       `;
@@ -201,15 +305,16 @@
   }
 
   function openVocabModal(unit) {
+    const c = course();
     $('vocab-modal-title').textContent = `${unit.icon} Unit ${unit.num}: ${unit.title}`;
-    $('vocab-modal-tip').textContent = '💡 ' + unit.tip + ' (Tap any card to hear French pronunciation!)';
+    $('vocab-modal-tip').textContent = `💡 ${unit.tip} (Tap any card to hear ${c.name} pronunciation!)`;
     const list = $('vocab-list');
     list.innerHTML = '';
     for (const item of unit.vocab) {
       const div = document.createElement('div');
       div.className = 'vocab-row';
       div.innerHTML = `<div><div class="vr-fr">${item.fr}</div><div class="vr-en">${item.en}</div></div><span>🔊</span>`;
-      div.addEventListener('click', () => Audio.speak(item.fr));
+      div.addEventListener('click', () => Audio.speak(item.fr.replace(/→/g, ', '), false, c.lang));
       list.appendChild(div);
     }
     vocabModal.classList.remove('hidden');
@@ -217,10 +322,10 @@
   $('btn-close-vocab').addEventListener('click', () => vocabModal.classList.add('hidden'));
   vocabModal.addEventListener('click', e => { if (e.target === vocabModal) vocabModal.classList.add('hidden'); });
 
-  // Render Grammar Cheat-Sheet
   function renderGrammar() {
+    const c = course();
     grammarContainer.innerHTML = '';
-    for (const sec of GRAMMAR_GUIDE) {
+    for (const sec of c.data.GRAMMAR_GUIDE) {
       const card = document.createElement('div');
       card.className = 'grammar-card';
       let html = `<h3>${sec.title}</h3>`;
@@ -236,7 +341,7 @@
       }
       card.innerHTML = html;
       card.querySelectorAll('.speak-inline').forEach(el => {
-        el.addEventListener('click', () => Audio.speak(el.dataset.say));
+        el.addEventListener('click', () => Audio.speak(el.dataset.say, false, c.lang));
       });
       grammarContainer.appendChild(card);
     }
@@ -255,22 +360,25 @@
   }
 
   function addMistake(q) {
-    if (q.type === 'match') return; // don't bloat bank with full match boards
+    if (q.type === 'match') return;
+    const list = currentMistakes();
     const sig = qSignature(q);
-    if (!state.mistakes.some(m => qSignature(m) === sig)) {
-      state.mistakes.push(JSON.parse(JSON.stringify(q)));
-      if (state.mistakes.length > 40) state.mistakes.shift();
+    if (!list.some(m => qSignature(m) === sig)) {
+      list.push(JSON.parse(JSON.stringify(q)));
+      if (list.length > 40) list.shift();
     }
   }
 
   function removeMistake(q) {
     const sig = qSignature(q);
-    state.mistakes = state.mistakes.filter(m => qSignature(m) !== sig);
+    state.mistakesByCourse[state.activeCourse] = currentMistakes().filter(m => qSignature(m) !== sig);
   }
 
   function startLesson(lessonId, title, questions, baseXP, isMistakeMode = false) {
     session = {
       lessonId,
+      courseId: state.activeCourse,
+      lang: course().lang,
       title,
       baseXP,
       isMistakeMode,
@@ -324,14 +432,15 @@
     updateLessonTop();
     resetFooter();
 
+    const c = COURSES[session.courseId];
     const q = session.queue[0];
     const tagMap = {
       choice: 'MULTIPLE CHOICE',
       listen: 'LISTENING CHALLENGE',
       build: 'BUILD THE SENTENCE',
-      type: 'TYPE IN FRENCH',
+      type: c.id === 'fr' ? 'TYPE IN FRENCH' : 'TYPE THE EXACT FORM',
       match: 'MATCH THE PAIRS',
-      speak: 'SPEAK & CHECK 🎙️'
+      speak: c.id === 'fr' ? 'SPEAK & CHECK (FRENCH) 🎙️' : 'READ ALOUD & CHECK (UK ENGLISH) 🎙️'
     };
     $('q-type-tag').textContent = tagMap[q.type] || 'CHALLENGE';
     $('q-prompt').textContent = q.prompt;
@@ -346,25 +455,25 @@
       btnNormal.classList.remove('hidden');
       btnSlow.classList.remove('hidden');
       stimText.textContent = 'Tap speaker to replay (🐢 for slow)';
-      btnNormal.onclick = () => Audio.speak(q.fr, false);
-      btnSlow.onclick = () => Audio.speak(q.fr, true);
-      setTimeout(() => Audio.speak(q.fr, false), 150);
+      btnNormal.onclick = () => Audio.speak(q.fr, false, session.lang);
+      btnSlow.onclick = () => Audio.speak(q.fr, true, session.lang);
+      setTimeout(() => Audio.speak(q.fr, false, session.lang), 150);
     } else if (q.type === 'speak') {
       stim.classList.remove('hidden');
       btnNormal.classList.remove('hidden');
       btnSlow.classList.remove('hidden');
-      stimText.textContent = 'Listen first, then tap the mic & repeat aloud!';
-      btnNormal.onclick = () => Audio.speak(q.fr, false);
-      btnSlow.onclick = () => Audio.speak(q.fr, true);
-      setTimeout(() => Audio.speak(q.fr, false), 160);
-    } else if (q.fr && (q.type === 'choice')) {
+      stimText.textContent = 'Listen first, then tap the mic & read aloud clearly!';
+      btnNormal.onclick = () => Audio.speak(q.fr, false, session.lang);
+      btnSlow.onclick = () => Audio.speak(q.fr, true, session.lang);
+      setTimeout(() => Audio.speak(q.fr, false, session.lang), 160);
+    } else if (q.fr && q.type === 'choice') {
       stim.classList.remove('hidden');
       btnNormal.classList.remove('hidden');
       btnSlow.classList.remove('hidden');
       stimText.textContent = q.fr;
-      btnNormal.onclick = () => Audio.speak(q.fr, false);
-      btnSlow.onclick = () => Audio.speak(q.fr, true);
-      setTimeout(() => Audio.speak(q.fr, false), 120);
+      btnNormal.onclick = () => Audio.speak(q.fr, false, session.lang);
+      btnSlow.onclick = () => Audio.speak(q.fr, true, session.lang);
+      setTimeout(() => Audio.speak(q.fr, false, session.lang), 120);
     } else if (q.en) {
       stim.classList.remove('hidden');
       btnNormal.classList.add('hidden');
@@ -393,8 +502,7 @@
           btn.classList.add('selected');
           session.currentAnswer = opt;
           $('btn-check').disabled = false;
-          // If option is French (when prompt was English), pronounce it on tap!
-          if (q.en && !q.fr) Audio.speak(opt, false);
+          if (c.id === 'fr' && q.en && !q.fr) Audio.speak(opt, false, 'fr-FR');
         });
         grid.appendChild(btn);
       });
@@ -422,10 +530,10 @@
           tray.appendChild(t);
         });
         bank.querySelectorAll('.word-tile').forEach(el => {
-          const used = chosen.some(c => c.id === Number(el.dataset.id));
+          const used = chosen.some(ch => ch.id === Number(el.dataset.id));
           el.classList.toggle('used', used);
         });
-        session.currentAnswer = chosen.map(c => c.word);
+        session.currentAnswer = chosen.map(ch => ch.word);
         $('btn-check').disabled = chosen.length === 0;
       }
 
@@ -437,7 +545,7 @@
         t.addEventListener('click', () => {
           if (session.answered) return;
           Audio.tap();
-          Audio.speak(item.word, false);
+          Audio.speak(item.word, false, session.lang);
           chosen.push(item);
           redrawBuild();
         });
@@ -450,7 +558,7 @@
       const inp = document.createElement('input');
       inp.type = 'text';
       inp.className = 'type-input';
-      inp.placeholder = 'Type your French answer here...';
+      inp.placeholder = c.typePlaceholder;
       inp.autocomplete = 'off';
       inp.spellcheck = false;
       inp.addEventListener('input', () => {
@@ -459,10 +567,9 @@
       });
       stage.appendChild(inp);
 
-      // French Accent Helper Keyboard
       const bar = document.createElement('div');
       bar.className = 'accent-bar';
-      ['é', 'è', 'ê', 'à', 'ç', 'ô', 'ù', 'î', 'œ', "'"].forEach(ch => {
+      c.helperChars.forEach(ch => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'accent-btn';
@@ -529,7 +636,7 @@
         b.textContent = item.text;
         b.addEventListener('click', () => {
           if (b.classList.contains('matched') || session.answered) return;
-          Audio.speak(item.text, false);
+          Audio.speak(item.text, false, session.lang);
           colL.querySelectorAll('.match-tile').forEach(x => x.classList.remove('selected'));
           b.classList.add('selected');
           ms.selL = b;
@@ -578,12 +685,12 @@
 
       const meaning = document.createElement('div');
       meaning.className = 'speak-meaning';
-      meaning.textContent = `Meaning: "${q.en}"`;
+      meaning.textContent = c.id === 'fr' ? `Meaning: "${q.en}"` : `Focus: ${q.en}`;
 
       const micBtn = document.createElement('button');
       micBtn.type = 'button';
       micBtn.className = 'mic-btn';
-      micBtn.textContent = '🎙️ Tap to Speak French';
+      micBtn.textContent = c.id === 'fr' ? '🎙️ Tap to Speak French' : '🎙️ Tap to Read Aloud';
 
       const heardEl = document.createElement('div');
       heardEl.className = 'speak-heard';
@@ -594,7 +701,6 @@
       const subActions = document.createElement('div');
       subActions.className = 'speak-sub-actions';
 
-      // 100% Offline Fallback: Record & Compare Myself
       const recBtn = document.createElement('button');
       recBtn.type = 'button';
       recBtn.className = 'btn-outline-sm';
@@ -608,7 +714,6 @@
         if (session.answered) return;
         Audio.stopListening();
         Audio.stopSelfRecord();
-        // Skip politely without losing a heart or marking as a mistake
         session.queue.shift();
         session.doneCount++;
         renderCurrentQuestion();
@@ -629,21 +734,22 @@
         }
         errEl.classList.add('hidden');
         scoreEl.innerHTML = '';
-        heardEl.textContent = 'Listening in French... speak clearly!';
+        heardEl.textContent = `Listening in ${c.name}... speak clearly!`;
         isListening = true;
         micBtn.classList.add('listening');
         micBtn.textContent = '⏹ Listening... (Tap to stop)';
 
         Audio.startListening({
+          lang: session.lang,
           onInterim(txt) {
             heardEl.textContent = `Hearing: "${txt}"`;
           },
           onResult(alts) {
-            const evalRes = Audio.evaluatePronunciation(q.fr, alts);
+            const evalRes = Audio.evaluatePronunciation(q.fr, alts, session.lang);
             renderWordTokens(evalRes.wordResults);
             heardEl.textContent = `I heard: "${evalRes.transcript}"`;
             if (evalRes.passed) {
-              scoreEl.innerHTML = `<span class="speak-score-pill pass">✅ ${evalRes.score}% Match — Great French pronunciation!</span>`;
+              scoreEl.innerHTML = `<span class="speak-score-pill pass">✅ ${evalRes.score}% Match — Clear ${c.name}!</span>`;
               resolveQuestion(true, `Pronunciation score: ${evalRes.score}%! ${q.explain || ''}`);
             } else {
               Audio.wrong();
@@ -717,7 +823,7 @@
       const validList = (q.accept || [q.answer]).map(normalize);
       if (validList.includes(userNorm)) {
         ok = true;
-      } else if (validList.map(stripAccents).includes(stripAccents(userNorm))) {
+      } else if (session.courseId === 'fr' && validList.map(stripAccents).includes(stripAccents(userNorm))) {
         ok = true;
         accentNote = ` (Pay attention to the accent: "${q.answer}")`;
       }
@@ -728,9 +834,8 @@
       ? ((q.explain || 'Great job!') + accentNote)
       : `Correct answer: ${correctDisplay}${q.explain ? ' — ' + q.explain : ''}`;
 
-    // Speak the French answer aloud for reinforcement!
-    const toSpeak = q.fr || (q.en ? correctDisplay : '');
-    if (toSpeak) setTimeout(() => Audio.speak(toSpeak, false), 140);
+    const toSpeak = q.fr || (session.courseId === 'fr' && q.en ? correctDisplay : (session.courseId === 'en' ? correctDisplay : ''));
+    if (toSpeak && toSpeak.length < 110) setTimeout(() => Audio.speak(toSpeak, false, session.lang), 140);
 
     resolveQuestion(ok, detail);
   }
@@ -768,7 +873,6 @@
       session.combo = 0;
       if (!state.relaxedHearts) session.hearts = Math.max(0, session.hearts - 1);
       addMistake(q);
-      // Push missed question back to end of lesson queue so Matt masters it!
       session.queue.push(session.queue.shift());
       Audio.wrong();
 
@@ -812,7 +916,6 @@
     completeModal.classList.remove('hidden');
   }
 
-  // Lesson Control Listeners
   $('btn-check').addEventListener('click', checkAnswer);
   $('btn-skip').addEventListener('click', () => {
     if (!session || session.answered) return;
@@ -841,10 +944,11 @@
     session = null;
   });
 
-  // Keyboard shortcuts during lesson (1-4 for choices, Enter to Check/Continue, Esc to exit)
   document.addEventListener('keydown', e => {
     if (lessonScreen.classList.contains('hidden') || !session) return;
     if (e.key === 'Escape') {
+      Audio.stopListening();
+      Audio.stopSelfRecord();
       lessonScreen.classList.add('hidden');
       session = null;
       renderAll();
@@ -866,10 +970,9 @@
     }
   });
 
-  // Quick Launch Buttons (Next Lesson, Verb Blitz, Mistakes, Mixed CE Review)
-  function allQuestionsFromUnits(unitIds) {
+  function allQuestionsFromCourse(unitIds) {
     const out = [];
-    for (const u of UNITS) {
+    for (const u of course().data.UNITS) {
       if (unitIds && !unitIds.includes(u.id)) continue;
       for (const l of u.lessons) out.push(...l.questions);
     }
@@ -877,7 +980,7 @@
   }
 
   $('btn-quick-start').addEventListener('click', () => {
-    for (const u of UNITS) {
+    for (const u of course().data.UNITS) {
       for (const l of u.lessons) {
         if (!state.completedLessons[l.id]) {
           startLesson(l.id, `${u.title} — ${l.title}`, l.questions, l.xp);
@@ -885,46 +988,55 @@
         }
       }
     }
-    // All completed → launch mixed CE review!
-    const mix = shuffle(allQuestionsFromUnits(null)).slice(0, 10);
-    startLesson(null, 'CE Level 1 Mixed Review', mix, 40);
+    const mix = shuffle(allQuestionsFromCourse(null)).slice(0, 10);
+    startLesson(null, `${course().name} Mixed Review`, mix, 40);
   });
 
   function launchVerbBlitz() {
-    const pool = allQuestionsFromUnits(['u2', 'u6', 'u7']).filter(q => q.type !== 'match');
+    const c = course();
+    const pool = allQuestionsFromCourse(c.blitzUnits).filter(q => q.type !== 'match' && q.type !== 'speak');
     const picked = shuffle(pool).slice(0, 8);
-    startLesson(null, '⚡ 2-Min Big 4 & 3-Tense Verb Blitz', picked, 35);
+    startLesson(null, c.blitzBtnLabel, picked, 35);
   }
   $('btn-blitz').addEventListener('click', launchVerbBlitz);
   $('btn-practice-verbs').addEventListener('click', launchVerbBlitz);
 
   function launchSpeakingCoach() {
-    const pool = allQuestionsFromUnits(null).filter(q => q.type === 'speak');
-    const picked = shuffle(pool).slice(0, 8);
-    startLesson(null, '🎙️ CE Oral Speaking Coach', picked, 40);
+    const c = course();
+    const pool = allQuestionsFromCourse(null).filter(q => q.type === 'speak');
+    const picked = shuffle(pool).slice(0, Math.min(8, pool.length));
+    startLesson(null, c.speakBtnLabel, picked, 40);
   }
   $('btn-speak-coach-home').addEventListener('click', launchSpeakingCoach);
   $('btn-practice-speak').addEventListener('click', launchSpeakingCoach);
 
   $('btn-practice-mistakes').addEventListener('click', () => {
-    if (state.mistakes.length === 0) return;
-    const picked = shuffle(state.mistakes).slice(0, 8);
-    startLesson(null, '🎯 Mistake Crusher Review', picked, 30, true);
+    const list = currentMistakes();
+    if (list.length === 0) return;
+    const picked = shuffle(list).slice(0, 8);
+    startLesson(null, `🎯 ${course().name} Mistake Crusher`, picked, 30, true);
   });
 
   $('btn-practice-mix').addEventListener('click', () => {
-    const picked = shuffle(allQuestionsFromUnits(null)).slice(0, 10);
-    startLesson(null, '🔀 Random CE Level 1 Mixed Mock', picked, 40);
+    const c = course();
+    const pool = c.id === 'en'
+      ? allQuestionsFromCourse(['en_u3', 'en_u6', 'en_u7', 'en_u8'])
+      : allQuestionsFromCourse(null);
+    const picked = shuffle(pool).slice(0, 10);
+    startLesson(null, `🔀 ${c.practiceMixTitle}`, picked, 40);
   });
 
   $('btn-reset-progress').addEventListener('click', () => {
     if (!confirm('Reset all local XP, streaks, and completed lessons for Matt?')) return;
     state = defaultState();
     saveState();
+    applyCourseTheme();
+    renderGrammar();
     renderAll();
   });
 
   // Boot!
+  applyCourseTheme();
   renderGrammar();
   renderAll();
 })();
