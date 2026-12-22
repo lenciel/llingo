@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dragon French Quest — Matt's Year 8 CE Level 1 Trainer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Top Navigation & Stats Header -->
+  <header id="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-logo">🐉</span>
+        <div>
+          <div class="brand-title">Dragon French Quest</div>
+          <div class="brand-sub">Year 8 · 8FCW · 13+ CE Level 1</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-tab active" data-view="learn">🗺️ Learn</button>
+        <button class="nav-tab" data-view="practice">🎯 Practice <span id="mistakes-badge" class="pill-badge hidden">0</span></button>
+        <button class="nav-tab" data-view="grammar">📖 Verbs &amp; Guide</button>
+      </nav>
+
+      <div class="stats-bar">
+        <div class="stat-chip" title="Daily streak">🔥 <span id="stat-streak">0</span></div>
+        <div class="stat-chip xp" title="Total XP">⚡ <span id="stat-xp">0</span> XP</div>
+        <div class="stat-chip goal" title="Today's 15-min goal (60 XP)">
+          🎯 <span id="stat-today">0</span>/60
+        </div>
+        <button id="btn-sfx" class="icon-btn" title="Toggle Sound Effects">🔊</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main id="main-shell">
+    <!-- VIEW 1: Learn Path -->
+    <section id="view-learn" class="view">
+      <div class="daily-banner">
+        <div class="daily-left">
+          <div class="daily-title">Matt's Daily 15-Minute Quest</div>
+          <div class="daily-sub" id="daily-message">Complete 2–3 short lessons today to hit 60 XP and build unstoppable French habits!</div>
+          <div class="daily-bar-bg">
+            <div id="daily-bar-fill"></div>
+          </div>
+        </div>
+        <div class="daily-actions">
+          <button id="btn-quick-start" class="btn-green">▶ Continue Next Lesson</button>
+          <button id="btn-speak-coach-home" class="btn-orange">🎙️ Speaking Coach</button>
+          <button id="btn-blitz" class="btn-blue">⚡ 2-Min Verb Blitz</button>
+        </div>
+      </div>
+
+      <!-- Offline Voice Bar -->
+      <div class="voice-bar">
+        <span>🗣️ French Voice (100% Offline):</span>
+        <select id="voice-select"></select>
+        <button id="btn-test-voice" class="btn-outline-sm">🔊 Test "Bonjour Matt!"</button>
+        <label class="toggle-relaxed">
+          <input type="checkbox" id="chk-relaxed" checked />
+          <span>No-Stress Hearts (∞)</span>
+        </label>
+      </div>
+
+      <div id="units-container"></div>
+    </section>
+
+    <!-- VIEW 2: Practice & Mistakes -->
+    <section id="view-practice" class="view hidden">
+      <div class="practice-grid">
+        <div class="practice-card">
+          <div class="pc-icon">🎯</div>
+          <h2>Fix My Mistakes</h2>
+          <p id="mistakes-desc">Every question you miss is saved here automatically so you can crush weak spots before tests.</p>
+          <button id="btn-practice-mistakes" class="btn-orange">Start Mistake Review</button>
+        </div>
+        <div class="practice-card">
+          <div class="pc-icon">🎙️</div>
+          <h2>Speaking Coach (CE Oral)</h2>
+          <p>Listen to native French and repeat aloud! Checks your pronunciation word-by-word with instant green/orange highlights.</p>
+          <button id="btn-practice-speak" class="btn-orange">Start Speaking Drill</button>
+        </div>
+        <div class="practice-card">
+          <div class="pc-icon">⚡</div>
+          <h2>Big 4 Verbs Blitz</h2>
+          <p>Rapid-fire mix of <b>être, avoir, aller, faire</b> + Past &amp; Future tenses — the #1 score booster for 13+ CE.</p>
+          <button id="btn-practice-verbs" class="btn-blue">Start Verb Blitz</button>
+        </div>
+        <div class="practice-card">
+          <div class="pc-icon">🔀</div>
+          <h2>Random CE Mixed Review</h2>
+          <p>A 10-question mini mock pulling from all unlocked units (listening, matching, typing &amp; sentence building).</p>
+          <button id="btn-practice-mix" class="btn-green">Start Mixed Review</button>
+        </div>
+      </div>
+
+      <div class="progress-summary-card">
+        <h3>📊 Parent &amp; Matt Progress Snapshot</h3>
+        <div class="ps-grid">
+          <div class="ps-item"><span class="ps-lbl">Lessons Completed</span><span id="ps-lessons" class="ps-val">0</span></div>
+          <div class="ps-item"><span class="ps-lbl">Questions Answered</span><span id="ps-total" class="ps-val">0</span></div>
+          <div class="ps-item"><span class="ps-lbl">Lifetime Accuracy</span><span id="ps-acc" class="ps-val">0%</span></div>
+          <div class="ps-item"><span class="ps-lbl">Saved Weak Spots</span><span id="ps-weak" class="ps-val">0</span></div>
+        </div>
+        <div class="ps-footer">
+          <button id="btn-reset-progress" class="btn-danger-ghost">Reset Local Progress</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: Grammar & Verbs Cheat-Sheet -->
+    <section id="view-grammar" class="view hidden">
+      <div class="grammar-intro">
+        <h2>📖 Year 8 / CE Level 1 French Cheat-Sheet</h2>
+        <p>Click any French phrase below to hear it spoken aloud offline!</p>
+      </div>
+      <div id="grammar-container"></div>
+    </section>
+  </main>
+
+  <!-- Vocab Preview Modal -->
+  <div id="vocab-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="vocab-modal-title">Unit Vocab</h3>
+        <button id="btn-close-vocab" class="close-x">✕</button>
+      </div>
+      <p id="vocab-modal-tip" class="modal-tip"></p>
+      <div id="vocab-list" class="vocab-list"></div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Lesson Player Overlay -->
+  <div id="lesson-screen" class="lesson-screen hidden">
+    <div class="lesson-top">
+      <button id="btn-exit-lesson" class="close-x" title="Exit lesson (Esc)">✕</button>
+      <div class="lesson-prog-bg">
+        <div id="lesson-prog-fill"></div>
+      </div>
+      <div id="lesson-combo" class="combo-pill hidden">🔥 3x</div>
+      <div id="lesson-hearts" class="hearts-pill">❤️ ∞</div>
+    </div>
+
+    <div class="lesson-body">
+      <div id="q-type-tag" class="q-type-tag">TRANSLATE</div>
+      <h2 id="q-prompt" class="q-prompt">Translate to English</h2>
+
+      <!-- Stimulus Area (French/English phrase + Audio buttons) -->
+      <div id="q-stimulus" class="q-stimulus hidden">
+        <button id="btn-speak-normal" class="speak-btn" title="Listen in French">🔊</button>
+        <button id="btn-speak-slow" class="speak-btn slow" title="Listen slowly (0.7x)">🐢</button>
+        <span id="q-stimulus-text" class="stimulus-text"></span>
+      </div>
+
+      <!-- Interactive Area (dynamically populated by exercise type) -->
+      <div id="q-stage" class="q-stage"></div>
+    </div>
+
+    <!-- Bottom Feedback & Action Bar -->
+    <div id="lesson-footer" class="lesson-footer">
+      <div class="footer-inner">
+        <div id="feedback-box" class="feedback-box hidden">
+          <div id="feedback-icon" class="fb-icon">✓</div>
+          <div>
+            <div id="feedback-title" class="fb-title">Correct!</div>
+            <div id="feedback-detail" class="fb-detail"></div>
+          </div>
+        </div>
+        <div class="footer-btns">
+          <button id="btn-skip" class="btn-outline">Skip</button>
+          <button id="btn-check" class="btn-green" disabled>Check</button>
+          <button id="btn-continue" class="btn-green hidden">Continue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lesson Complete Celebration Modal -->
+  <div id="complete-modal" class="modal hidden">
+    <div class="modal-card complete-card">
+      <div class="trophy">🏆</div>
+      <h2 id="complete-title">Lesson Complete!</h2>
+      <p id="complete-sub">Awesome work, Matt — every 15 minutes adds up fast!</p>
+      <div class="complete-stats">
+        <div class="cs-box gold"><span>XP EARNED</span><strong id="cs-xp">+30</strong></div>
+        <div class="cs-box green"><span>ACCURACY</span><strong id="cs-acc">100%</strong></div>
+        <div class="cs-box blue"><span>BEST COMBO</span><strong id="cs-combo">5x</strong></div>
+      </div>
+      <button id="btn-complete-done" class="btn-green wide">Continue to Path</button>
+    </div>
+  </div>
+
+  <script src="curriculum.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
